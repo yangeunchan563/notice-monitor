@@ -295,8 +295,8 @@ def collect_boards():
         for s in SOURCES:
             page = ctx.new_page()
             try:
-                page.goto(s["url"], wait_until="networkidle", timeout=45000)
-                page.wait_for_timeout(1500)
+                page.goto(s["url"], wait_until="documentloaded", timeout=30000)
+                page.wait_for_timeout(4000)
                 rows = page.evaluate(EXTRACT_JS)
                 n = 0
                 for r in rows:
