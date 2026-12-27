@@ -381,7 +381,14 @@ def main():
     key = os.environ.get("G2B_KEY", "").strip()
     g2b_ok = None
     if key:
-        days = 3 if first_run else 1
+        # 마지막으로 나라장터 조회에 성공한 시각부터 지금까지를 조회 (최대 3일).
+        # 해외 서버에서 접속이 가끔 끊겨 한 회차를 건너뛰어도 다음 회차에서 메워진다
+        last_ok = old.get("g2b_last_ok")
+        if first_run or not last_ok:
+            days = 3
+        else:
+            gap = (NOW - datetime.fromisoformat(last_ok)).total_seconds() / 86400
+            days = min(3, max(1, int(gap) + 1))
         new += collect_g2b(key, days=days)
         pre, pre_ok = collect_g2b_prespec(key, days=days)
         new += pre
@@ -413,7 +420,12 @@ def main():
     kept.sort(key=lambda x: (x.get("posted") or x["first_seen"]), reverse=True)
 
     DATA.parent.mkdir(exist_ok=True)
-    DATA.write_text(json.dumps({"updated": stamp, "status": status, "items": kept},
+    out = {"updated": stamp, "status": status, "items": kept}
+    if g2b_ok:
+        out["g2b_last_ok"] = NOW.isoformat()
+    elif old.get("g2b_last_ok"):
+        out["g2b_last_ok"] = old["g2b_last_ok"]
+    DATA.write_text(json.dumps(out,
                                ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"완료: {len(kept)}건 (이번 수집 {len(new)}건)")
 
