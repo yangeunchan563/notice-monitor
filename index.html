@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>위탁운용 공고 모니터</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root { --blue:#0046ff; --navy:#0b1f4d; --bg:#f3f5f9; --card:#fff; --line:#e4e8ef; --ink:#14213d; --sub:#66718a; --muted:#a3abbd; --new:#ff4d4f; --soft:#eef3ff; }
+  * { box-sizing:border-box; min-width:0; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.55 "Pretendard", -apple-system, "Malgun Gothic", sans-serif; }
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  header { background:var(--navy); color:#fff; }
+  .hd { max-width:1200px; margin:0 auto; padding:22px 24px 64px; display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:24px; font-weight:700; letter-spacing:-0.02em; }
+  h1 span { color:#7aa2ff; }
+  #updated { font-size:13px; color:#b8c4e0; }
+  main { max-width:1200px; margin:-44px auto 0; padding:0 24px 48px; }
+  .kpis { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; margin-bottom:12px; }
+  .kpi { background:var(--card); border-radius:12px; padding:16px 20px; box-shadow:0 1px 2px rgba(11,31,77,.06); }
+  .kpi b { display:block; font-size:26px; font-weight:700; color:var(--navy); line-height:1.2; }
+  .kpi.hl b { color:var(--blue); }
+  .kpi small { color:var(--sub); font-size:13px; }
+  .panel { background:var(--card); border-radius:12px; box-shadow:0 1px 2px rgba(11,31,77,.06); }
+  .tools { padding:16px 20px; display:flex; flex-direction:column; gap:12px; border-bottom:1px solid var(--line); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .seg { display:inline-flex; background:var(--bg); border-radius:8px; padding:3px; flex-wrap:wrap; }
+  .seg button { border:0; background:none; padding:6px 14px; border-radius:6px; font:inherit; font-size:13px; color:var(--sub); cursor:pointer; }
+  .seg button.on { background:var(--card); color:var(--blue); font-weight:600; box-shadow:0 1px 2px rgba(11,31,77,.12); }
+  .lbl { font-size:13px; color:var(--sub); margin-right:2px; }
+  input[type=date], input[type=search] { border:1px solid var(--line); border-radius:8px; padding:6px 10px; font:inherit; font-size:13px; color:var(--ink); background:var(--card); }
+  input[type=search] { flex:1; min-width:200px; }
+  input:focus, button:focus-visible { outline:2px solid var(--blue); outline-offset:1px; }
+  .go { border:0; background:var(--blue); color:#fff; font:inherit; font-size:13px; font-weight:600; padding:7px 20px; border-radius:8px; cursor:pointer; min-height:34px; }
+  .go:hover { background:#0038cc; }
+  .reset { border:1px solid var(--line); background:var(--card); color:var(--sub); font:inherit; font-size:13px; padding:6px 12px; border-radius:8px; cursor:pointer; min-height:34px; }
+  .tog { display:flex; gap:6px; align-items:center; font-size:13px; color:var(--sub); margin-left:auto; cursor:pointer; }
+  .tog input { accent-color:var(--blue); width:16px; height:16px; }
+  .tbl { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:12px 20px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  th { font-size:12px; font-weight:600; color:var(--sub); background:#fafbfd; white-space:nowrap; }
+  tr:last-child td { border-bottom:0; }
+  tbody tr:hover { background:#f8faff; }
+  td.d { white-space:nowrap; font-variant-numeric:tabular-nums; color:var(--sub); }
+  td.src { white-space:nowrap; font-weight:500; }
+  td small { display:block; font-weight:400; color:var(--sub); font-size:12px; }
+  a { color:var(--ink); text-decoration:none; }
+  a:hover { color:var(--blue); }
+  .b { display:inline-block; font-size:11px; font-weight:600; padding:1px 7px; border-radius:10px; margin-right:6px; vertical-align:1px; }
+  .b.new { background:var(--new); color:#fff; }
+  .b.pre { background:var(--soft); color:var(--blue); }
+  .b.cancel { background:#f0f1f4; color:var(--sub); }
+  .b.chg { background:#fff5db; color:#9a6b00; }
+  .dday { font-size:12px; font-weight:600; color:var(--blue); }
+  .dday.soon { color:var(--new); }
+  tr.past td, tr.past a { color:var(--muted); }
+  .empty { padding:48px; text-align:center; color:var(--sub); }
+  details { margin-top:12px; background:var(--card); border-radius:12px; box-shadow:0 1px 2px rgba(11,31,77,.06); font-size:13px; color:var(--sub); }
+  summary { padding:14px 20px; cursor:pointer; font-weight:600; color:var(--ink); list-style:none; display:flex; justify-content:space-between; }
+  summary::-webkit-details-marker { display:none; }
+  summary::after { content:"펼치기"; font-weight:400; color:var(--sub); font-size:12px; }
+  details[open] summary::after { content:"접기"; }
+  .dt { padding:0 20px 16px; }
+  .dt ul { margin:4px 0 0; padding-left:18px; }
+  .st-bad { color:var(--new); }
+  @media (max-width:640px) {
+    .hd { padding:18px 16px 56px; } main { padding:0 16px 40px; }
+    .kpis { gap:8px; } .kpi { padding:12px 14px; } .kpi b { font-size:20px; }
+    th, td { padding:10px 12px; } .tog { margin-left:0; }
+    thead { display:none; } tbody tr { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; padding:10px 12px; border-bottom:1px solid var(--line); }
+    tbody td { border:0; padding:0; } td.ttl { grid-column:1 / -1; order:-1; font-size:14px; } td.dl { grid-column:1 / -1; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="hd">
+    <h1>위탁운용 <span>공고 모니터</span></h1>
+    <span id="updated">불러오는 중…</span>
+  </div>
+</header>
+<main>
+  <div class="kpis">
+    <div class="kpi hl"><b id="k-live">-</b><small>진행 중 공고</small></div>
+    <div class="kpi"><b id="k-new">-</b><small>24시간 내 신규</small></div>
+    <div class="kpi"><b id="k-soon">-</b><small>7일 내 마감</small></div>
+  </div>
+
+  <div class="panel">
+    <div class="tools">
+      <div class="row">
+        <span class="lbl">출처</span>
+        <div class="seg" id="groups"></div>
+      </div>
+      <div class="row">
+        <span class="lbl">공고일</span>
+        <div class="seg" id="periods"></div>
+        <input type="date" id="from" aria-label="시작일">
+        <span class="lbl">~</span>
+        <input type="date" id="to" aria-label="종료일">
+      </div>
+      <div class="row">
+        <input type="search" id="q" placeholder="제목·기관 검색">
+        <button type="button" class="go" id="go">조회</button>
+        <button type="button" class="reset" id="reset">초기화</button>
+        <label class="tog"><input type="checkbox" id="live" checked> 진행 중만 보기</label>
+      </div>
+    </div>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>공고일</th><th>출처</th><th>제목</th><th>마감</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="empty" hidden>조건에 맞는 공고가 없습니다.</div>
+  </div>
+
+  <details>
+    <summary>수집 기준</summary>
+    <div class="dt">
+      <div>키워드: 위탁운용, 운용사 선정 (국민연금·우정사업본부 게시판은 "선정" 전체)</div>
+      <div>수집: 매일 06·09·11·13·15·17·20·24시, 게시판은 첫 페이지만 조회</div>
+      <div>진행 중: 나라장터는 마감 전(사전규격은 의견등록 마감 전), 그 외는 공고일 30일 이내(마감일은 공고문에서 확인)</div>
+      <div>같은 공고가 여러 곳에 올라오면 한 줄로 묶고, 함께 올라온 출처를 "+"로 표시</div>
+    </div>
+  </details>
+  <details>
+    <summary>수집 상태</summary>
+    <div class="dt" id="status">-</div>
+  </details>
+  <details>
+    <summary>수집 제외 기관</summary>
+    <div class="dt">
+      <ul>
+        <li>KDB생명 · 사학연금 · 공무원연금: robots.txt에서 수집 차단 (공무원연금 공고는 금투협 안내사항으로 확인 가능)</li>
+        <li>흥국화재 · KB손해보험: robots.txt에서 네이버 검색로봇만 허용</li>
+        <li>흥국생명: 게시판 접속 시 보안프로그램 설치 요구</li>
+        <li>하나생명: 시스템 점검 중으로 확인 보류</li>
+      </ul>
+    </div>
+  </details>
+</main>
+<script>
+{
+const GROUPS = ["전체", "나라장터", "협회", "연기금·공제회", "보험사"];
+const PERIODS = [["1주", 7], ["1개월", 30], ["3개월", 90], ["전체", 0]];
+let data = { items: [] }, group = "전체", period = 30, applied = { from: "", to: "", q: "" };
+const $ = id => document.getElementById(id);
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const kst = s => new Date(s.replace(" ", "T") + (s.length <= 10 ? "T00:00:00+09:00" : ":00+09:00"));
+const ymd = d => { const k = new Date(d.getTime() + 9 * 36e5); return k.toISOString().slice(0, 10); };
+const base = it => it.posted || (it.first_seen || "").slice(0, 10);
+
+function isLive(it, now) {
+  if (it.deadline) return kst(it.deadline) >= now;
+  const b = base(it);
+  return !b || (now - kst(b)) / 864e5 <= 30;
+}
+const isNew = (it, now) => it.first_seen && (now - kst(it.first_seen)) / 36e5 <= 24;
+const daysLeft = (it, now) => { if (!it.deadline) return null; if (kst(it.deadline) < now) return -1; return Math.round((kst(it.deadline.slice(0, 10)) - kst(ymd(now))) / 864e5); };
+
+function setPeriod(days) {
+  period = days;
+  const now = new Date();
+  $("to").value = days ? ymd(now) : "";
+  $("from").value = days ? ymd(new Date(now - days * 864e5)) : "";
+  apply();
+}
+
+function apply() {
+  applied = { from: $("from").value, to: $("to").value, q: $("q").value.trim().replace(/\s+/g, "").toLowerCase() };
+  drawSeg(); render();
+}
+
+function drawSeg() {
+  $("groups").innerHTML = GROUPS.map(g => `<button type="button" data-g="${g}" class="${g === group ? "on" : ""}">${g}</button>`).join("");
+  $("periods").innerHTML = PERIODS.map(([n, d]) => `<button type="button" data-p="${d}" class="${d === period ? "on" : ""}">${n}</button>`).join("");
+}
+
+function render() {
+  const now = new Date();
+  const items = data.items.filter(it => !it.dup_of);
+  $("k-live").textContent = items.filter(it => isLive(it, now)).length;
+  $("k-new").textContent = items.filter(it => isNew(it, now)).length;
+  $("k-soon").textContent = items.filter(it => { const d = daysLeft(it, now); return d !== null && d >= 0 && d <= 7; }).length;
+
+  const { q, from, to } = applied, live = $("live").checked;
+  const rows = items.filter(it => {
+    const b = base(it);
+    return (group === "전체" || it.group === group) &&
+      (!from || b >= from) && (!to || b <= to) &&
+      (!live || isLive(it, now)) &&
+      (!q || (it.title + it.org + it.source).replace(/\s+/g, "").toLowerCase().includes(q));
+  });
+  $("rows").innerHTML = rows.map(it => {
+    const badges =
+      (isNew(it, now) ? '<span class="b new">NEW</span>' : "") +
+      (it.kind === "사전규격" ? '<span class="b pre">사전규격</span>' : "") +
+      (/취소/.test(it.kind) ? '<span class="b cancel">취소</span>' : "") +
+      (/변경|정정/.test(it.kind) ? '<span class="b chg">변경</span>' : "");
+    const d = daysLeft(it, now);
+    const dd = d === null ? "" : d < 0 ? "" : `<span class="dday${d <= 3 ? " soon" : ""}">${d === 0 ? "D-day" : "D-" + d}</span><br>`;
+    const past = it.deadline && d < 0 ? ' class="past"' : "";
+    const also = (it.also || []).length ? `<small>+ ${esc(it.also.join(", "))}</small>` : "";
+    const org = it.source === "나라장터" ? `<small>${esc(it.org)}</small>` : "";
+    return `<tr${past}><td class="d">${esc(it.posted)}</td><td class="src">${esc(it.source)}${org}${also}</td>` +
+      `<td class="ttl">${badges}<a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a></td>` +
+      `<td class="d dl">${dd}${esc(it.deadline || "-")}</td></tr>`;
+  }).join("");
+  $("empty").hidden = rows.length > 0;
+}
+
+$("groups").addEventListener("click", e => { const g = e.target.dataset.g; if (g) { group = g; drawSeg(); render(); } });
+$("periods").addEventListener("click", e => { const p = e.target.dataset.p; if (p !== undefined) setPeriod(Number(p)); });
+for (const id of ["from", "to"]) $(id).addEventListener("change", () => { period = -1; drawSeg(); });
+$("go").addEventListener("click", apply);
+$("q").addEventListener("keydown", e => { if (e.key === "Enter") apply(); });
+$("reset").addEventListener("click", () => { group = "전체"; $("q").value = ""; $("live").checked = true; setPeriod(30); });
+$("live").addEventListener("change", render);
+
+function load(j) {
+  data = j;
+  $("updated").textContent = "최근 수집 " + (j.updated || "-") + " KST";
+  const st = j.status || {};
+  $("status").innerHTML = Object.keys(st).map(k => st[k].ok ? `${esc(k)} ${st[k].hits}건` : `<span class="st-bad">${esc(k)} 실패</span>`).join(" · ") || "-";
+  setPeriod(period);
+}
+
+fetch("data/notices.json?t=" + Date.now()).then(r => r.json()).then(load).catch(() => {
+  $("updated").textContent = "데이터 없음 (첫 수집 전)";
+  setPeriod(period);
+});
+}
+</script>
+</body>
+</html>

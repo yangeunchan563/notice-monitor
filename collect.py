@@ -1,0 +1,376 @@
+"""위탁운용 공고 수집기
+
+- 나라장터: 조달청 공식 OpenAPI (인증키는 GitHub Secrets 의 G2B_KEY)
+- 그 외: 각 기관 게시판 첫 페이지만 1회 조회 (robots.txt·이용약관 확인 완료)
+결과는 data/notices.json 에 누적 저장된다.
+"""
+import json
+import os
+import re
+import sys
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import requests
+
+KST = ZoneInfo("Asia/Seoul")
+NOW = datetime.now(KST)
+DATA = Path(__file__).parent / "data" / "notices.json"
+KEEP_DAYS = 120          # 이 기간이 지난 공고는 목록에서 정리
+UA = "Mozilla/5.0 (compatible; mandate-notice-monitor/1.0; personal non-commercial)"
+
+# 제목에 이 키워드가 들어간 공고만 수집 (띄어쓰기 무시)
+KEYWORDS = ["위탁운용", "운용사선정"]
+
+# ---------------------------------------------------------------- 나라장터
+G2B_BASE = os.environ.get("G2B_BASE", "https://apis.data.go.kr/1230000/ad/BidPublicInfoService02")
+G2B_OPS = {
+    "용역": "getBidPblancListInfoServcPPSSrch",
+    "기타": "getBidPblancListInfoEtcPPSSrch",
+}
+G2B_QUERIES = ["위탁운용", "운용사 선정", "운용사선정"]
+# 사전규격 (별도 활용신청 필요: 조달청_나라장터 사전규격정보서비스)
+G2B_PRE_BASE = os.environ.get("G2B_PRE_BASE", "https://apis.data.go.kr/1230000/ao/HrcspSsstndrdInfoService")
+G2B_PRE_OP = "getPublicPrcureThngInfoServcPPSSrch"
+
+# ---------------------------------------------------------------- 게시판
+# group: 화면 필터용 분류 / keywords: 지정하면 이 게시판만 해당 키워드로 수집
+SOURCES = [
+    # 공공·협회
+    {"name": "금투협 안내사항", "group": "협회", "url": "https://www.kofia.or.kr/brd/m_212/list.do"},
+    {"name": "금투협 공지사항", "group": "협회", "url": "https://www.kofia.or.kr/brd/m_17/list.do"},
+    {"name": "우정사업본부", "group": "연기금·공제회", "url": "https://www.kpasset.go.kr/", "keywords": ["선정"]},
+    {"name": "국민연금", "group": "연기금·공제회", "url": "https://fund.nps.or.kr/impa/dlnginstslctnpbanclist/getOHEF0017M0.do", "keywords": ["선정"]},
+    {"name": "행정공제회 공지", "group": "연기금·공제회", "url": "https://www.poba.or.kr/bbs/selectNttList?sechBbsSeq=10"},
+    {"name": "행정공제회 입찰", "group": "연기금·공제회", "url": "https://www.poba.or.kr/bbs/selectNttList?sechBbsSeq=11"},
+    {"name": "군인공제회", "group": "연기금·공제회", "url": "https://www.mmaa.or.kr/web/contents/notice.do"},
+    {"name": "과기공 공지", "group": "연기금·공제회", "url": "https://www.sema.or.kr/sema/bbs/B0000022/list.do?menuNo=200017&optn1=S"},
+    {"name": "과기공 입찰", "group": "연기금·공제회", "url": "https://www.sema.or.kr/sema/bbs/B0000024/list.do?menuNo=200018"},
+    {"name": "교직원공제회", "group": "연기금·공제회", "url": "https://www.ktcu.or.kr/index"},
+    {"name": "노란우산", "group": "연기금·공제회", "url": "https://www.8899.or.kr/"},
+    {"name": "벤처캐피탈협회", "group": "협회", "url": "https://www.kvca.or.kr/"},
+    # 보험사
+    {"name": "교보생명", "group": "보험사", "url": "https://www.kyobo.com/dgt/web/customer/notice/list"},
+    {"name": "NH농협생명", "group": "보험사", "url": "https://www.nhlife.co.kr/ho/ci/HOCI0008M00.nhl"},
+    {"name": "iM라이프", "group": "보험사", "url": "https://www.imlifeins.co.kr/BD/BD_B010.do"},
+    {"name": "DB생명", "group": "보험사", "url": "https://www.idblife.com"},
+    {"name": "IBK연금보험", "group": "보험사", "url": "https://www.ibki.co.kr/process/HP_WITHIBK_IBKNEWS_LIST"},
+    {"name": "메트라이프", "group": "보험사", "url": "https://www.metlife.co.kr/customer-service/contact-us/announcement-event/"},
+    {"name": "NH농협손보", "group": "보험사", "url": "https://www.nhfire.co.kr/main/notice/FMCNST32002"},
+    {"name": "코리안리", "group": "보험사", "url": "https://koreanre.co.kr/sub.asp?maincode=501&sub_sequence=518&sub_sub_sequence=&exec=list&strBoardID=kui_518"},
+]
+
+DATE_RE = re.compile(r"(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})")
+
+
+def norm(s: str) -> str:
+    return re.sub(r"\s+", "", s or "")
+
+
+def hit(title: str, keywords=None) -> bool:
+    t = norm(title)
+    return any(norm(k) in t for k in (keywords or KEYWORDS))
+
+
+def to_date(text: str):
+    m = DATE_RE.search(text or "")
+    if not m:
+        return None
+    y, mo, d = map(int, m.groups())
+    try:
+        return datetime(y, mo, d).strftime("%Y-%m-%d")
+    except ValueError:
+        return None
+
+
+# ---------------------------------------------------------------- 나라장터 수집
+def g2b_call(op: str, params: dict, base: str = None):
+    """오퍼레이션 이름 뒤에 '02'가 붙는 버전도 자동으로 시도"""
+    base = base or G2B_BASE
+    for name in (op, op + "02"):
+        try:
+            r = requests.get(f"{base}/{name}", params=params, timeout=30,
+                             headers={"User-Agent": UA})
+            if r.status_code != 200:
+                continue
+            j = r.json()
+        except Exception:
+            continue
+        body = (j.get("response") or {}).get("body")
+        code = ((j.get("response") or {}).get("header") or {}).get("resultCode")
+        if code == "00" and body is not None:
+            return body
+    return None
+
+
+def collect_g2b(key: str, days: int):
+    out = []
+    end = NOW
+    for d in range(days):
+        e = end - timedelta(days=d)
+        b = e - timedelta(hours=23, minutes=59)
+        for kind, op in G2B_OPS.items():
+            for q in G2B_QUERIES:
+                page = 1
+                while True:
+                    body = g2b_call(op, {
+                        "serviceKey": key, "type": "json", "inqryDiv": "1",
+                        "inqryBgnDt": b.strftime("%Y%m%d%H%M"),
+                        "inqryEndDt": e.strftime("%Y%m%d%H%M"),
+                        "bidNtceNm": q, "numOfRows": "100", "pageNo": str(page),
+                    })
+                    time.sleep(0.5)
+                    if not body:
+                        print(f"[나라장터] {kind}/{q} 조회 실패", file=sys.stderr)
+                        break
+                    items = body.get("items") or []
+                    if isinstance(items, dict):
+                        items = items.get("item") or []
+                        if isinstance(items, dict):
+                            items = [items]
+                    for it in items:
+                        title = it.get("bidNtceNm", "")
+                        if not hit(title):
+                            continue
+                        out.append({
+                            "id": f"g2b-{it.get('bidNtceNo')}-{it.get('bidNtceOrd')}",
+                            "source": "나라장터",
+                            "group": "나라장터",
+                            "org": it.get("dminsttNm") or it.get("ntceInsttNm", ""),
+                            "title": title.strip(),
+                            "kind": it.get("ntceKindNm", ""),
+                            "posted": (it.get("bidNtceDt") or "")[:10],
+                            "deadline": (it.get("bidClseDt") or "")[:16],
+                            "url": it.get("bidNtceDtlUrl") or it.get("bidNtceUrl") or "",
+                        })
+                    total = int(body.get("totalCount") or 0)
+                    if page * 100 >= total:
+                        break
+                    page += 1
+    return out
+
+
+def first(it: dict, *names):
+    for n in names:
+        v = it.get(n)
+        if v:
+            return str(v)
+    return ""
+
+
+def collect_g2b_prespec(key: str, days: int):
+    """나라장터 사전규격(용역). 입찰공고 전에 먼저 공개되는 단계.
+    품명 검색조건은 사전규격명과 맞지 않아 결과가 비므로, 하루치 용역 사전규격을
+    전부 받아온 뒤 제목에서 키워드를 직접 찾는다."""
+    out, ok = [], False
+    for d in range(days):
+        e = NOW - timedelta(days=d)
+        b = e - timedelta(hours=23, minutes=59)
+        page = 1
+        while True:
+            body = g2b_call(G2B_PRE_OP, {
+                "serviceKey": key, "type": "json", "inqryDiv": "1",
+                "inqryBgnDt": b.strftime("%Y%m%d%H%M"),
+                "inqryEndDt": e.strftime("%Y%m%d%H%M"),
+                "numOfRows": "100", "pageNo": str(page),
+            }, base=G2B_PRE_BASE)
+            time.sleep(0.5)
+            if not body:
+                print("[사전규격] 조회 실패", file=sys.stderr)
+                break
+            ok = True
+            items = body.get("items") or []
+            if isinstance(items, dict):
+                items = items.get("item") or []
+                if isinstance(items, dict):
+                    items = [items]
+            for it in items:
+                title = first(it, "bfSpecNm", "bsnsNm", "prdctClsfcNoNm")
+                if not hit(title):
+                    # 항목 이름을 모를 때를 대비해 문자열 값 중 키워드가 든 것을 제목으로 사용
+                    cand = [str(v) for v in it.values() if isinstance(v, str) and hit(v) and len(v) < 200]
+                    if not cand:
+                        continue
+                    title = max(cand, key=len)
+                no = first(it, "bfSpecRgstNo")
+                url = next((v for k, v in it.items() if k.lower().endswith("url") and str(v).startswith("http")
+                            and "download" not in str(v).lower()), "")
+                out.append({
+                    "id": f"g2bpre-{no or norm(title)}",
+                    "source": "나라장터",
+                    "group": "나라장터",
+                    "org": first(it, "rlDminsttNm", "dminsttNm", "orderInsttNm", "ntceInsttNm"),
+                    "title": title.strip(),
+                    "kind": "사전규격",
+                    "posted": first(it, "rcptDt", "rgstDt", "regDt", "opninRgstBgnDt")[:10],
+                    "deadline": first(it, "opninRgstClseDt", "opninClseDt")[:16],
+                    "url": url or "https://www.g2b.go.kr",
+                })
+            total = int(body.get("totalCount") or 0)
+            if page * 100 >= total or page >= 30:
+                break
+            page += 1
+    return out, ok
+
+
+def core_title(title: str) -> str:
+    """중복 판별용 제목: 앞쪽 [기관명] 제거, 기호·공백·'공고' 등 제거"""
+    t = title or ""
+    while True:
+        m = re.match(r"^\s*[\[【(<]([^\]】)>]*)[\]】)>]\s*", t)
+        if not m or hit(m.group(1)):
+            break
+        t = t[m.end():]
+    t = re.sub(r"[`']?(20)?\d{2}\s*년도?", "", t)
+    t = re.sub(r"[^0-9A-Za-z가-힣]", "", t)
+    t = re.sub(r"(재공고|공고|계획|안내|알림)", "", t)
+    return t
+
+
+def mark_duplicates(items: list):
+    """같은 공고가 여러 출처(금투협·기관 홈페이지 등)에 올라온 경우 하나로 묶음"""
+    order = sorted(items, key=lambda x: (x.get("posted") or x["first_seen"][:10], x["first_seen"]))
+    heads = []
+    for it in order:
+        it.pop("dup_of", None)
+        it["also"] = []
+        k = core_title(it["title"])
+        it["_k"] = k
+        for h in heads:
+            if h["source"] == it["source"] or (h["source"] == "나라장터" and it["source"] == "나라장터"):
+                continue
+            hk = h["_k"]
+            if len(k) < 8 or len(hk) < 8:
+                continue
+            short, long_ = sorted((k, hk), key=len)
+            same = short == long_ or (short in long_ and len(short) / len(long_) >= 0.85)
+            d1, d2 = it.get("posted"), h.get("posted")
+            near = not (d1 and d2) or abs((datetime.fromisoformat(d1) - datetime.fromisoformat(d2)).days) <= 7
+            if same and near:
+                it["dup_of"] = h["id"]
+                if it["source"] not in h["also"]:
+                    h["also"].append(it["source"])
+                break
+        else:
+            heads.append(it)
+    for it in items:
+        it.pop("_k", None)
+
+
+# ---------------------------------------------------------------- 게시판 수집
+EXTRACT_JS = r"""
+() => {
+  const dateRe = /(20\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/;
+  const out = [];
+  for (const el of document.querySelectorAll('tr, li, dl')) {
+    if (el.querySelector('tr, li')) continue;           // 가장 안쪽 행만
+    const text = (el.innerText || '').replace(/\s+/g, ' ').trim();
+    if (text.length < 6 || text.length > 400) continue;
+    if (!dateRe.test(text)) continue;
+    let title = '', link = '';
+    for (const a of el.querySelectorAll('a')) {
+      const t = (a.innerText || a.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
+      if (t.length > title.length) {
+        title = t;
+        const h = a.getAttribute('href') || '';
+        link = (h && !h.startsWith('javascript') && h !== '#') ? a.href : '';
+      }
+    }
+    if (!title) title = text.replace(dateRe, '').trim();
+    out.push({ title, text, link });
+  }
+  return out;
+}
+"""
+
+
+def collect_boards():
+    from playwright.sync_api import sync_playwright
+    out, status = [], {}
+    with sync_playwright() as p:
+        br = p.chromium.launch()
+        ctx = br.new_context(user_agent=UA, locale="ko-KR")
+        for s in SOURCES:
+            page = ctx.new_page()
+            try:
+                page.goto(s["url"], wait_until="networkidle", timeout=45000)
+                page.wait_for_timeout(1500)
+                rows = page.evaluate(EXTRACT_JS)
+                n = 0
+                for r in rows:
+                    if not hit(r["title"], s.get("keywords")):
+                        continue
+                    n += 1
+                    out.append({
+                        "id": f"{s['name']}-{norm(r['title'])}",
+                        "source": s["name"],
+                        "group": s["group"],
+                        "org": s["name"].split()[0],
+                        "title": r["title"],
+                        "kind": "",
+                        "posted": to_date(r["text"]) or "",
+                        "deadline": "",
+                        "url": r["link"] or s["url"],
+                    })
+                status[s["name"]] = {"ok": True, "rows": len(rows), "hits": n}
+            except Exception as e:
+                status[s["name"]] = {"ok": False, "error": str(e)[:120]}
+                print(f"[{s['name']}] 실패: {e}", file=sys.stderr)
+            finally:
+                page.close()
+            time.sleep(2)                                   # 사이트 간 간격
+        br.close()
+    return out, status
+
+
+# ---------------------------------------------------------------- 병합·저장
+def main():
+    old = {"items": []}
+    if DATA.exists():
+        old = json.loads(DATA.read_text(encoding="utf-8"))
+    items = {it["id"]: it for it in old.get("items", [])}
+    first_run = not items
+
+    new = []
+    key = os.environ.get("G2B_KEY", "").strip()
+    g2b_ok = None
+    if key:
+        days = 14 if first_run else 1
+        new += collect_g2b(key, days=days)
+        pre, pre_ok = collect_g2b_prespec(key, days=days)
+        new += pre
+        g2b_ok = True
+    else:
+        print("G2B_KEY 없음: 나라장터 건너뜀", file=sys.stderr)
+
+    boards, status = collect_boards()
+    new += boards
+    status["나라장터"] = {"ok": bool(g2b_ok), "hits": sum(1 for n in new if n["source"] == "나라장터" and n["kind"] != "사전규격")}
+    if key:
+        status["나라장터 사전규격"] = {"ok": pre_ok, "hits": len(pre)}
+
+    stamp = NOW.strftime("%Y-%m-%d %H:%M")
+    for n in new:
+        if n["id"] in items:
+            first = items[n["id"]].get("first_seen", stamp)
+            items[n["id"]].update(n)
+            items[n["id"]]["first_seen"] = first
+        else:
+            n["first_seen"] = stamp
+            items[n["id"]] = n
+
+    cutoff = (NOW - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
+    kept = [it for it in items.values() if (it.get("posted") or it["first_seen"][:10]) >= cutoff]
+    mark_duplicates(kept)
+    kept.sort(key=lambda x: (x.get("posted") or x["first_seen"]), reverse=True)
+
+    DATA.parent.mkdir(exist_ok=True)
+    DATA.write_text(json.dumps({"updated": stamp, "status": status, "items": kept},
+                               ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"완료: {len(kept)}건 (이번 수집 {len(new)}건)")
+
+
+if __name__ == "__main__":
+    main()

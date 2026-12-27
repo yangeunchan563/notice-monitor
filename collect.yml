@@ -1,0 +1,43 @@
+name: collect
+
+on:
+  schedule:
+    # KST 06:07 09:07 11:07 13:07 15:07 17:07 20:07 00:07 (UTC 기준으로 적음)
+    - cron: "7 21,0,2,4,6,8,11,15 * * *"
+  workflow_dispatch:        # Actions 화면에서 수동 실행 가능
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: |
+          pip install requests playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Collect
+        env:
+          G2B_KEY: ${{ secrets.G2B_KEY }}
+        run: python collect.py
+
+      - name: Commit
+        run: |
+          git config user.name "notice-bot"
+          git config user.email "notice-bot@users.noreply.github.com"
+          git add data/notices.json
+          git diff --cached --quiet || git commit -m "update $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          git push
