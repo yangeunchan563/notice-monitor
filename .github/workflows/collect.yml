@@ -2,8 +2,8 @@ name: collect
 
 on:
   schedule:
-    # KST 06:07 09:07 11:07 13:07 15:07 17:07 20:07 00:07 (UTC 기준으로 적음)
-    - cron: "7 21,0,2,4,6,8,11,15 * * *"
+    # KST 08:07~19:07 매시, 21:07, 00:07 (UTC 기준으로 적음)
+    - cron: "7 0-10,12,15,23 * * *"
   workflow_dispatch:        # Actions 화면에서 수동 실행 가능
 
 permissions:
