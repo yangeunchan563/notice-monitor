@@ -1,9 +1,10 @@
 {
- "updated": "2026-12-27 23:22",
+ "updated": "2026-12-27 23:33",
  "status": {
   "금투협 안내사항": {
-   "ok": false,
-   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\n  - navigating to \"https://www.kofia.or.kr/brd/m_212/list.do\", waiting un"
+   "ok": true,
+   "rows": 10,
+   "hits": 4
   },
   "금투협 공지사항": {
    "ok": true,
@@ -11,9 +12,8 @@
    "hits": 0
   },
   "우정사업본부": {
-   "ok": true,
-   "rows": 0,
-   "hits": 0
+   "ok": false,
+   "error": "Page.goto: Timeout 60000ms exceeded.\nCall log:\n  - navigating to \"https://www.kpasset.go.kr/\", waiting until \"commit\"\n"
   },
   "국민연금": {
    "ok": true,
@@ -32,7 +32,7 @@
   },
   "군인공제회": {
    "ok": false,
-   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\n  - navigating to \"https://www.mmaa.or.kr/web/contents/notice.do\", waitin"
+   "error": "Page.goto: Timeout 60000ms exceeded.\nCall log:\n  - navigating to \"https://www.mmaa.or.kr/web/contents/notice.do\", waitin"
   },
   "과기공 공지": {
    "ok": true,
@@ -66,15 +66,15 @@
   },
   "NH농협생명": {
    "ok": false,
-   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\n  - navigating to \"https://www.nhlife.co.kr/ho/ci/HOCI0008M00.nhl\", waiti"
+   "error": "Page.goto: Timeout 60000ms exceeded.\nCall log:\n  - navigating to \"https://www.nhlife.co.kr/ho/ci/HOCI0008M00.nhl\", waiti"
   },
   "iM라이프": {
    "ok": false,
-   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\n  - navigating to \"https://www.imlifeins.co.kr/BD/BD_B010.do\", waiting un"
+   "error": "Page.goto: Timeout 60000ms exceeded.\nCall log:\n  - navigating to \"https://www.imlifeins.co.kr/BD/BD_B010.do\", waiting un"
   },
   "DB생명": {
    "ok": false,
-   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\n  - navigating to \"https://www.idblife.com/\", waiting until \"domcontentlo"
+   "error": "Page.goto: net::ERR_NAME_NOT_RESOLVED at https://www.idblife.com/\nCall log:\n  - navigating to \"https://www.idblife.com/\""
   },
   "IBK연금보험": {
    "ok": true,
@@ -97,15 +97,42 @@
    "hits": 0
   },
   "나라장터": {
-   "ok": true,
-   "hits": 0
+   "ok": false,
+   "hits": 0,
+   "error": "getBidPblancListInfoServcPPSSrch02: 접속 오류 ConnectTimeout"
   },
   "나라장터 사전규격": {
-   "ok": true,
+   "ok": false,
    "hits": 0
   }
  },
  "items": [
+  {
+   "id": "금투협 안내사항-[주택도시보증공사]「2026년주택공급활성화펀드」위탁운용사선정계획공고",
+   "source": "금투협 안내사항",
+   "group": "협회",
+   "org": "금투협",
+   "title": "[주택도시보증공사]「2026년 주택공급 활성화 펀드」 위탁운용사 선정계획 공고",
+   "kind": "",
+   "posted": "2026-12-23",
+   "deadline": "",
+   "url": "https://www.kofia.or.kr/brd/m_212/view.do?seq=425&srchFr=&srchTo=&srchWord=&srchTp=&multi_itm_seq=0&itm_seq_1=0&itm_seq_2=0&company_cd=&company_nm=",
+   "first_seen": "2026-12-27 23:33",
+   "also": []
+  },
+  {
+   "id": "금투협 안내사항-[한국자산관리공사]「지방기업사업재편지원펀드」위탁운용사선정공고",
+   "source": "금투협 안내사항",
+   "group": "협회",
+   "org": "금투협",
+   "title": "[한국자산관리공사] 「지방기업 사업재편 지원펀드」위탁운용사 선정 공고",
+   "kind": "",
+   "posted": "2026-12-18",
+   "deadline": "",
+   "url": "https://www.kofia.or.kr/brd/m_212/view.do?seq=421&srchFr=&srchTo=&srchWord=&srchTp=&multi_itm_seq=0&itm_seq_1=0&itm_seq_2=0&company_cd=&company_nm=",
+   "first_seen": "2026-12-27 23:33",
+   "also": []
+  },
   {
    "id": "국민연금-2027년상반기MMF선정공고",
    "source": "국민연금",
@@ -117,6 +144,32 @@
    "deadline": "",
    "url": "https://fund.nps.or.kr/impa/dlnginstslctnpbanclist/getOHEF0017M0.do",
    "first_seen": "2026-12-27 23:22",
+   "also": []
+  },
+  {
+   "id": "금투협 안내사항-[IBK연금보험]공모주일임위탁운용사선정공고",
+   "source": "금투협 안내사항",
+   "group": "협회",
+   "org": "금투협",
+   "title": "[IBK연금보험] 공모주 일임 위탁운용사 선정 공고",
+   "kind": "",
+   "posted": "2026-11-26",
+   "deadline": "",
+   "url": "https://www.kofia.or.kr/brd/m_212/view.do?seq=417&srchFr=&srchTo=&srchWord=&srchTp=&multi_itm_seq=0&itm_seq_1=0&itm_seq_2=0&company_cd=&company_nm=",
+   "first_seen": "2026-12-27 23:33",
+   "also": []
+  },
+  {
+   "id": "금투협 안내사항-[해양진흥공사]「해양수도권육성지원펀드」운용사선정공고",
+   "source": "금투협 안내사항",
+   "group": "협회",
+   "org": "금투협",
+   "title": "[해양진흥공사] 「해양수도권 육성지원 펀드」 운용사 선정 공고",
+   "kind": "",
+   "posted": "2026-11-26",
+   "deadline": "",
+   "url": "https://www.kofia.or.kr/brd/m_212/view.do?seq=416&srchFr=&srchTo=&srchWord=&srchTp=&multi_itm_seq=0&itm_seq_1=0&itm_seq_2=0&company_cd=&company_nm=",
+   "first_seen": "2026-12-27 23:33",
    "also": []
   },
   {
