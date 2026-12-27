@@ -1,1 +1,175 @@
-{"updated": "", "status": {}, "items": []}
+{
+ "updated": "2026-12-27 23:22",
+ "status": {
+  "금투협 안내사항": {
+   "ok": false,
+   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\n  - navigating to \"https://www.kofia.or.kr/brd/m_212/list.do\", waiting un"
+  },
+  "금투협 공지사항": {
+   "ok": true,
+   "rows": 10,
+   "hits": 0
+  },
+  "우정사업본부": {
+   "ok": true,
+   "rows": 0,
+   "hits": 0
+  },
+  "국민연금": {
+   "ok": true,
+   "rows": 10,
+   "hits": 10
+  },
+  "행정공제회 공지": {
+   "ok": true,
+   "rows": 15,
+   "hits": 1
+  },
+  "행정공제회 입찰": {
+   "ok": true,
+   "rows": 15,
+   "hits": 0
+  },
+  "군인공제회": {
+   "ok": false,
+   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\n  - navigating to \"https://www.mmaa.or.kr/web/contents/notice.do\", waitin"
+  },
+  "과기공 공지": {
+   "ok": true,
+   "rows": 0,
+   "hits": 0
+  },
+  "과기공 입찰": {
+   "ok": true,
+   "rows": 0,
+   "hits": 0
+  },
+  "교직원공제회": {
+   "ok": true,
+   "rows": 0,
+   "hits": 0
+  },
+  "노란우산": {
+   "ok": true,
+   "rows": 1,
+   "hits": 0
+  },
+  "벤처캐피탈협회": {
+   "ok": true,
+   "rows": 12,
+   "hits": 0
+  },
+  "교보생명": {
+   "ok": true,
+   "rows": 0,
+   "hits": 0
+  },
+  "NH농협생명": {
+   "ok": false,
+   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\n  - navigating to \"https://www.nhlife.co.kr/ho/ci/HOCI0008M00.nhl\", waiti"
+  },
+  "iM라이프": {
+   "ok": false,
+   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\n  - navigating to \"https://www.imlifeins.co.kr/BD/BD_B010.do\", waiting un"
+  },
+  "DB생명": {
+   "ok": false,
+   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\n  - navigating to \"https://www.idblife.com/\", waiting until \"domcontentlo"
+  },
+  "IBK연금보험": {
+   "ok": true,
+   "rows": 0,
+   "hits": 0
+  },
+  "메트라이프": {
+   "ok": true,
+   "rows": 0,
+   "hits": 0
+  },
+  "NH농협손보": {
+   "ok": true,
+   "rows": 0,
+   "hits": 0
+  },
+  "코리안리": {
+   "ok": true,
+   "rows": 10,
+   "hits": 0
+  },
+  "나라장터": {
+   "ok": true,
+   "hits": 0
+  },
+  "나라장터 사전규격": {
+   "ok": true,
+   "hits": 0
+  }
+ },
+ "items": [
+  {
+   "id": "국민연금-2027년상반기MMF선정공고",
+   "source": "국민연금",
+   "group": "연기금·공제회",
+   "org": "국민연금",
+   "title": "2027년 상반기 MMF 선정 공고",
+   "kind": "",
+   "posted": "2026-12-07",
+   "deadline": "",
+   "url": "https://fund.nps.or.kr/impa/dlnginstslctnpbanclist/getOHEF0017M0.do",
+   "first_seen": "2026-12-27 23:22",
+   "also": []
+  },
+  {
+   "id": "행정공제회 공지-[헤지펀드위탁운용사선정공고]",
+   "source": "행정공제회 공지",
+   "group": "연기금·공제회",
+   "org": "행정공제회",
+   "title": "[ 헤지펀드 위탁운용사 선정 공고 ]",
+   "kind": "",
+   "posted": "2026-11-11",
+   "deadline": "",
+   "url": "https://www.poba.or.kr/bbs/selectNttList?sechBbsSeq=10",
+   "first_seen": "2026-12-27 23:22",
+   "also": []
+  },
+  {
+   "id": "국민연금-국민연금기금해외대체모니터링자문기관(FundAdministration)선정",
+   "source": "국민연금",
+   "group": "연기금·공제회",
+   "org": "국민연금",
+   "title": "국민연금기금 해외대체 모니터링 자문기관(Fund Administration) 선정",
+   "kind": "",
+   "posted": "2026-10-28",
+   "deadline": "",
+   "url": "https://fund.nps.or.kr/impa/dlnginstslctnpbanclist/getOHEF0017M0.do",
+   "first_seen": "2026-12-27 23:22",
+   "also": []
+  },
+  {
+   "id": "국민연금-국민연금기금해외대체모니터링자문기관(DatabaseService)선정",
+   "source": "국민연금",
+   "group": "연기금·공제회",
+   "org": "국민연금",
+   "title": "국민연금기금 해외대체 모니터링 자문기관(Database Service) 선정",
+   "kind": "",
+   "posted": "2026-10-28",
+   "deadline": "",
+   "url": "https://fund.nps.or.kr/impa/dlnginstslctnpbanclist/getOHEF0017M0.do",
+   "first_seen": "2026-12-27 23:22",
+   "also": []
+  },
+  {
+   "id": "국민연금-국내·외대체투자프로젝트투자타당성분석자문사Pool선정",
+   "source": "국민연금",
+   "group": "연기금·공제회",
+   "org": "국민연금",
+   "title": "국내·외 대체투자 프로젝트 투자타당성 분석 자문사 Pool 선정",
+   "kind": "",
+   "posted": "2026-09-10",
+   "deadline": "",
+   "url": "https://fund.nps.or.kr/impa/dlnginstslctnpbanclist/getOHEF0017M0.do",
+   "first_seen": "2026-12-27 23:22",
+   "also": []
+  }
+ ]
+}
