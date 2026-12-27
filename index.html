@@ -65,6 +65,10 @@
   .dt { padding:0 20px 16px; }
   .dt ul { margin:4px 0 0; padding-left:18px; }
   .st-bad { color:var(--new); }
+  .sts { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:4px 16px; }
+  .sts b { font-weight:500; color:var(--ink); }
+  .st-bad b { color:var(--new); }
+  .st-note { margin-top:8px; font-size:12px; }
   @media (max-width:640px) {
     .hd { padding:18px 16px 56px; } main { padding:0 16px 40px; }
     .kpis { gap:8px; } .kpi { padding:12px 14px; } .kpi b { font-size:20px; }
@@ -121,7 +125,7 @@
     <summary>수집 기준</summary>
     <div class="dt">
       <div>키워드: 위탁운용, 운용사 선정 (국민연금·우정사업본부 게시판은 "선정" 전체)</div>
-      <div>수집: 매일 06·09·11·13·15·17·20·24시, 게시판은 첫 페이지만 조회</div>
+      <div>수집: 매일 08~19시 매시, 21시, 24시 · 게시판은 첫 페이지만 조회</div>
       <div>진행 중: 나라장터는 마감 전(사전규격은 의견등록 마감 전), 그 외는 공고일 30일 이내(마감일은 공고문에서 확인)</div>
       <div>같은 공고가 여러 곳에 올라오면 한 줄로 묶고, 함께 올라온 출처를 "+"로 표시</div>
     </div>
@@ -224,8 +228,12 @@ $("live").addEventListener("change", render);
 function load(j) {
   data = j;
   $("updated").textContent = "최근 수집 " + (j.updated || "-") + " KST";
-  const st = j.status || {};
-  $("status").innerHTML = Object.keys(st).map(k => st[k].ok ? `${esc(k)} ${st[k].hits}건` : `<span class="st-bad">${esc(k)} 실패</span>`).join(" · ") || "-";
+  const st = j.status || {}, last = j.last_ok || {}, now = new Date();
+  const names = [...new Set([...Object.keys(st), ...Object.keys(last)])];
+  $("status").innerHTML = names.length ? '<div class="sts">' + names.map(k => {
+    const t = last[k], stale = !t || (now - kst(t)) / 36e5 > 24;
+    return `<div class="${stale ? "st-bad" : ""}"><b>${esc(k)}</b> ${t ? "마지막 성공 " + esc(t.slice(5)) : "성공 기록 없음"}</div>`;
+  }).join("") + '</div><div class="st-note">빨간색: 24시간 넘게 수집에 성공하지 못한 곳</div>' : "-";
   setPeriod(period);
 }
 

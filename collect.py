@@ -420,7 +420,11 @@ def main():
     kept.sort(key=lambda x: (x.get("posted") or x["first_seen"]), reverse=True)
 
     DATA.parent.mkdir(exist_ok=True)
-    out = {"updated": stamp, "status": status, "items": kept}
+    last = dict(old.get("last_ok") or {})
+    for name, st in status.items():
+        if st.get("ok"):
+            last[name] = stamp
+    out = {"updated": stamp, "status": status, "last_ok": last, "items": kept}
     if g2b_ok:
         out["g2b_last_ok"] = NOW.isoformat()
     elif old.get("g2b_last_ok"):
