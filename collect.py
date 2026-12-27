@@ -86,22 +86,40 @@ def to_date(text: str):
 
 
 # ---------------------------------------------------------------- 나라장터 수집
+G2B_FAILS = {"n": 0, "last": ""}
+
+
 def g2b_call(op: str, params: dict, base: str = None):
-    """오퍼레이션 이름 뒤에 '02'가 붙는 버전도 자동으로 시도"""
+    """오퍼레이션 이름 뒤에 '02'가 붙는 버전도 자동으로 시도.
+    연속 3번 실패하면 나라장터 조회를 건너뛴다 (접속 불가 시 시간 낭비 방지)"""
+    if G2B_FAILS["n"] >= 3:
+        return None
     base = base or G2B_BASE
     for name in (op, op + "02"):
         try:
-            r = requests.get(f"{base}/{name}", params=params, timeout=30,
+            r = requests.get(f"{base}/{name}", params=params, timeout=12,
                              headers={"User-Agent": UA})
-            if r.status_code != 200:
-                continue
+        except Exception as e:
+            G2B_FAILS["last"] = f"{name}: 접속 오류 {type(e).__name__}"
+            continue
+        if r.status_code != 200:
+            G2B_FAILS["last"] = f"{name}: HTTP {r.status_code} {r.text[:120]!r}"
+            continue
+        try:
             j = r.json()
         except Exception:
+            G2B_FAILS["last"] = f"{name}: JSON 아님 {r.text[:160]!r}"
             continue
-        body = (j.get("response") or {}).get("body")
-        code = ((j.get("response") or {}).get("header") or {}).get("resultCode")
-        if code == "00" and body is not None:
-            return body
+        resp = j.get("response") or {}
+        code = (resp.get("header") or {}).get("resultCode")
+        if code == "00" and resp.get("body") is not None:
+            G2B_FAILS["n"] = 0
+            return resp["body"]
+        G2B_FAILS["last"] = f"{name}: {str(j)[:160]}"
+    G2B_FAILS["n"] += 1
+    print(f"[나라장터 오류] {G2B_FAILS['last']}", file=sys.stderr)
+    if G2B_FAILS["n"] >= 3:
+        print("[나라장터] 연속 3회 실패로 이번 수집에서는 건너뜀", file=sys.stderr)
     return None
 
 
@@ -123,7 +141,7 @@ def collect_g2b(key: str, days: int):
                     })
                     time.sleep(0.5)
                     if not body:
-                        print(f"[나라장터] {kind}/{q} 조회 실패", file=sys.stderr)
+                        if G2B_FAILS["n"] < 3: print(f"[나라장터] {kind}/{q} 조회 실패", file=sys.stderr)
                         break
                     items = body.get("items") or []
                     if isinstance(items, dict):
@@ -295,7 +313,7 @@ def collect_boards():
         for s in SOURCES:
             page = ctx.new_page()
             try:
-                page.goto(s["url"], wait_until="documentloaded", timeout=30000)
+                page.goto(s["url"], wait_until="domcontentloaded", timeout=30000)
                 page.wait_for_timeout(4000)
                 rows = page.evaluate(EXTRACT_JS)
                 n = 0
@@ -337,17 +355,19 @@ def main():
     key = os.environ.get("G2B_KEY", "").strip()
     g2b_ok = None
     if key:
-        days = 14 if first_run else 1
+        days = 3 if first_run else 1
         new += collect_g2b(key, days=days)
         pre, pre_ok = collect_g2b_prespec(key, days=days)
         new += pre
-        g2b_ok = True
+        g2b_ok = G2B_FAILS["n"] < 3
     else:
         print("G2B_KEY 없음: 나라장터 건너뜀", file=sys.stderr)
 
     boards, status = collect_boards()
     new += boards
     status["나라장터"] = {"ok": bool(g2b_ok), "hits": sum(1 for n in new if n["source"] == "나라장터" and n["kind"] != "사전규격")}
+    if not g2b_ok and key:
+        status["나라장터"]["error"] = G2B_FAILS["last"][:200]
     if key:
         status["나라장터 사전규격"] = {"ok": pre_ok, "hits": len(pre)}
 
