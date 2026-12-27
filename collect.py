@@ -96,11 +96,16 @@ def g2b_call(op: str, params: dict, base: str = None):
         return None
     base = base or G2B_BASE
     for name in (op, op + "02"):
-        try:
-            r = requests.get(f"{base}/{name}", params=params, timeout=12,
-                             headers={"User-Agent": UA})
-        except Exception as e:
-            G2B_FAILS["last"] = f"{name}: 접속 오류 {type(e).__name__}"
+        r = None
+        for attempt in range(2):                       # 접속이 끊기면 3초 뒤 한 번 더
+            try:
+                r = requests.get(f"{base}/{name}", params=params, timeout=12,
+                                 headers={"User-Agent": UA})
+                break
+            except Exception as e:
+                G2B_FAILS["last"] = f"{name}: 접속 오류 {type(e).__name__}"
+                time.sleep(3)
+        if r is None:
             continue
         if r.status_code != 200:
             G2B_FAILS["last"] = f"{name}: HTTP {r.status_code} {r.text[:120]!r}"
@@ -130,18 +135,24 @@ def collect_g2b(key: str, days: int):
         e = end - timedelta(days=d)
         b = e - timedelta(hours=23, minutes=59)
         for kind, op in G2B_OPS.items():
-            for q in G2B_QUERIES:
+            # 기타공고는 건수가 적고 키워드 검색 시 접속이 끊기는 경우가 있어
+            # 하루치를 전부 받은 뒤 제목에서 직접 키워드를 찾는다
+            queries = [None] if kind == "기타" else G2B_QUERIES
+            for q in queries:
                 page = 1
                 while True:
-                    body = g2b_call(op, {
+                    params = {
                         "serviceKey": key, "type": "json", "inqryDiv": "1",
                         "inqryBgnDt": b.strftime("%Y%m%d%H%M"),
                         "inqryEndDt": e.strftime("%Y%m%d%H%M"),
-                        "bidNtceNm": q, "numOfRows": "100", "pageNo": str(page),
-                    })
+                        "numOfRows": "100", "pageNo": str(page),
+                    }
+                    if q:
+                        params["bidNtceNm"] = q
+                    body = g2b_call(op, params)
                     time.sleep(0.5)
                     if not body:
-                        if G2B_FAILS["n"] < 3: print(f"[나라장터] {kind}/{q} 조회 실패", file=sys.stderr)
+                        if G2B_FAILS["n"] < 3: print(f"[나라장터] {kind}/{q or '전체'} 조회 실패", file=sys.stderr)
                         break
                     items = body.get("items") or []
                     if isinstance(items, dict):
@@ -164,7 +175,7 @@ def collect_g2b(key: str, days: int):
                             "url": it.get("bidNtceDtlUrl") or it.get("bidNtceUrl") or "",
                         })
                     total = int(body.get("totalCount") or 0)
-                    if page * 100 >= total:
+                    if page * 100 >= total or page >= 30:
                         break
                     page += 1
     return out
@@ -313,9 +324,24 @@ def collect_boards():
         for s in SOURCES:
             page = ctx.new_page()
             try:
-                page.goto(s["url"], wait_until="domcontentloaded", timeout=30000)
-                page.wait_for_timeout(4000)
-                rows = page.evaluate(EXTRACT_JS)
+                rows = None
+                for attempt in range(2):              # 해외에서 느린 사이트가 있어 한 번 더 시도
+                    try:
+                        # 응답이 오기 시작하면 바로 진행하고, 목록이 그려질 때까지 최대 20초 대기
+                        page.goto(s["url"], wait_until="commit", timeout=60000)
+                        try:
+                            page.wait_for_function(
+                                "() => /20\\d{2}[.\\-\\/]\\d{1,2}[.\\-\\/]\\d{1,2}/.test(document.body ? document.body.innerText : '')",
+                                timeout=20000)
+                        except Exception:
+                            pass
+                        page.wait_for_timeout(2000)
+                        rows = page.evaluate(EXTRACT_JS)
+                        break
+                    except Exception:
+                        if attempt == 1:
+                            raise
+                        time.sleep(5)
                 n = 0
                 for r in rows:
                     if not hit(r["title"], s.get("keywords")):
