@@ -87,19 +87,27 @@ def to_date(text: str):
 
 # ---------------------------------------------------------------- 나라장터 수집
 G2B_FAILS = {"n": 0, "last": ""}
+G2B_NAME = {}                      # 실제로 응답한 오퍼레이션 이름을 기억 (op 또는 op+"02")
+START = time.time()
+BUDGET = {"g2b": 6 * 60, "all": 15 * 60}   # 나라장터 6분, 전체 15분 안에 끝내고 저장
+
+
+def time_left(key="all"):
+    return BUDGET[key] - (time.time() - START)
 
 
 def g2b_call(op: str, params: dict, base: str = None):
     """오퍼레이션 이름 뒤에 '02'가 붙는 버전도 자동으로 시도.
     연속 3번 실패하면 나라장터 조회를 건너뛴다 (접속 불가 시 시간 낭비 방지)"""
-    if G2B_FAILS["n"] >= 3:
+    if G2B_FAILS["n"] >= 3 or time_left("g2b") <= 0:
         return None
     base = base or G2B_BASE
-    for name in (op, op + "02"):
+    names = [G2B_NAME[op]] if op in G2B_NAME else [op, op + "02"]
+    for name in names:
         r = None
         for attempt in range(2):                       # 접속이 끊기면 3초 뒤 한 번 더
             try:
-                r = requests.get(f"{base}/{name}", params=params, timeout=12,
+                r = requests.get(f"{base}/{name}", params=params, timeout=10,
                                  headers={"User-Agent": UA})
                 break
             except Exception as e:
@@ -119,6 +127,7 @@ def g2b_call(op: str, params: dict, base: str = None):
         code = (resp.get("header") or {}).get("resultCode")
         if code == "00" and resp.get("body") is not None:
             G2B_FAILS["n"] = 0
+            G2B_NAME[op] = name
             return resp["body"]
         G2B_FAILS["last"] = f"{name}: {str(j)[:160]}"
     G2B_FAILS["n"] += 1
@@ -175,7 +184,7 @@ def collect_g2b(key: str, days: int):
                             "url": it.get("bidNtceDtlUrl") or it.get("bidNtceUrl") or "",
                         })
                     total = int(body.get("totalCount") or 0)
-                    if page * 100 >= total or page >= 30:
+                    if page * 100 >= total or page >= 10:
                         break
                     page += 1
     return out
@@ -238,7 +247,7 @@ def collect_g2b_prespec(key: str, days: int):
                     "url": url or "https://www.g2b.go.kr",
                 })
             total = int(body.get("totalCount") or 0)
-            if page * 100 >= total or page >= 30:
+            if page * 100 >= total or page >= 10:
                 break
             page += 1
     return out, ok
@@ -325,23 +334,25 @@ def collect_boards():
             page = ctx.new_page()
             try:
                 rows = None
+                if time_left() <= 0:
+                    raise RuntimeError("전체 수집 시간 초과로 이번 회차는 건너뜀")
                 for attempt in range(2):              # 해외에서 느린 사이트가 있어 한 번 더 시도
                     try:
-                        # 응답이 오기 시작하면 바로 진행하고, 목록이 그려질 때까지 최대 20초 대기
-                        page.goto(s["url"], wait_until="commit", timeout=60000)
+                        # 응답이 오기 시작하면 바로 진행하고, 목록이 그려질 때까지 최대 12초 대기
+                        page.goto(s["url"], wait_until="commit", timeout=30000)
                         try:
                             page.wait_for_function(
                                 "() => /20\\d{2}[.\\-\\/]\\d{1,2}[.\\-\\/]\\d{1,2}/.test(document.body ? document.body.innerText : '')",
-                                timeout=20000)
+                                timeout=12000)
                         except Exception:
                             pass
                         page.wait_for_timeout(2000)
                         rows = page.evaluate(EXTRACT_JS)
                         break
                     except Exception:
-                        if attempt == 1:
+                        if attempt == 1 or time_left() < 120:
                             raise
-                        time.sleep(5)
+                        time.sleep(3)
                 n = 0
                 for r in rows:
                     if not hit(r["title"], s.get("keywords")):
@@ -392,7 +403,7 @@ def main():
         new += collect_g2b(key, days=days)
         pre, pre_ok = collect_g2b_prespec(key, days=days)
         new += pre
-        g2b_ok = G2B_FAILS["n"] < 3
+        g2b_ok = G2B_FAILS["n"] < 3 and time_left("g2b") > 0   # 시간 초과로 덜 받았으면 다음 회차에서 다시
     else:
         print("G2B_KEY 없음: 나라장터 건너뜀", file=sys.stderr)
 
@@ -400,7 +411,7 @@ def main():
     new += boards
     status["나라장터"] = {"ok": bool(g2b_ok), "hits": sum(1 for n in new if n["source"] == "나라장터" and n["kind"] != "사전규격")}
     if not g2b_ok and key:
-        status["나라장터"]["error"] = G2B_FAILS["last"][:200]
+        status["나라장터"]["error"] = (G2B_FAILS["last"] or "시간 초과")[:200]
     if key:
         status["나라장터 사전규격"] = {"ok": pre_ok, "hits": len(pre)}
 
